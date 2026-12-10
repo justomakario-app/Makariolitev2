@@ -16,7 +16,6 @@
   'use strict';
 
   const ZONA = 'America/Argentina/Buenos_Aires';
-  const TOPE_RANKING = 20;
 
   /* ── Números ── */
   const num = (v) => {
@@ -40,10 +39,31 @@
     return r2(x * 100 / y);
   };
 
-  /* ── Fórmulas de la spec (5.3) ── */
+  /* ── Fórmulas de la spec (5.3), las mismas que usa Grow Sellers ── */
   const conversion = (unidades, clics) => pct(unidades, clics);
+  /* ACOS "directo": costo / lo vendido directo por el anuncio. Es el que
+     muestra Grow Sellers como ACOS. */
   const acos = (costo, ventaDirecta) => pct(costo, ventaDirecta);
+  /* ACOS como lo calcula Mercado Libre: costo / venta total por
+     publicidad (directa + indirecta). Siempre da igual o menos. */
+  const acosMl = (costo, ventaTotal) => pct(costo, ventaTotal);
   const tacos = (costo, bruta) => pct(costo, bruta);
+
+  /* Unidades vendidas por publicidad = directas + indirectas (el
+     units_quantity de ML; Grow Sellers lo muestra como "Cantidad de
+     ventas" y lo usa para la conversión). Desde la 0180 el servidor lo
+     manda en unidades_total; con la 0179 se suma acá. Si los dos vienen,
+     gana el mayor (una fila con total en 0 y directas en 1 vale 1). */
+  const unidadesAds = (a) => {
+    const x = a || {};
+    return Math.round(Math.max(num(x.unidades_total),
+      num(x.unidades_directas) + num(x.unidades_indirectas)));
+  };
+  /* Venta total por publicidad: la de ML o, si no vino, directa + indirecta. */
+  const ventaAds = (a) => {
+    const x = a || {};
+    return Math.max(num(x.venta_total), num(x.venta_directa) + num(x.venta_indirecta));
+  };
 
   /* Los números de la tarjeta de facturación y los 6 indicadores, a partir
      de lo que devuelve ml_live_dia. Si no hay publicidad, los de publicidad
@@ -54,6 +74,7 @@
     const a = d.ads || {};
     const conAds = !!a.disponible;
     const bruta = r2(v.bruta);
+    const uAds = unidadesAds(a);
     return {
       bruta,
       pedidos: Math.round(num(v.pedidos)),
@@ -62,20 +83,26 @@
       porPublicidad: conAds ? r2(a.venta_directa) : null,
       impresiones: conAds ? Math.round(num(a.impresiones)) : null,
       clics: conAds ? Math.round(num(a.clics)) : null,
-      conversion: conAds ? conversion(a.unidades_directas, a.clics) : null,
-      unidadesAds: conAds ? Math.round(num(a.unidades_directas)) : null,
+      conversion: conAds ? conversion(uAds, a.clics) : null,
+      unidadesAds: conAds ? uAds : null,
       acos: conAds ? acos(a.costo, a.venta_directa) : null,
+      acosMl: conAds ? acosMl(a.costo, ventaAds(a)) : null,
       tacos: conAds ? tacos(a.costo, bruta) : null,
     };
   }
 
-  /* ── Ranking "Más vendidos hoy" ──
-     Ordena por vendido (desc), desempata por lo vendido con publicidad
-     (desc) y se queda con 20. No toca el arreglo que le pasan. Cada fila
-     sale con su puesto y su conversión (null si no tuvo publicidad). */
+  /* ── Ranking "Más vendidos de hoy" ──
+     Solo lo que se vendió hoy (vendido o unidades > 0; un producto que
+     solo tuvo publicidad no entra), TODOS (la lista tiene scroll propio;
+     tope opcional). Ordena por vendido (desc), desempata por lo vendido
+     con publicidad (desc) y después por el orden de llegada. No toca el
+     arreglo que le pasan. Cada fila sale con su puesto y su conversión
+     (unidades por publicidad / clics; null si no tuvo publicidad). */
   function ranking(productos, tope) {
-    const max = Number.isFinite(tope) && tope > 0 ? Math.floor(tope) : TOPE_RANKING;
-    const lista = Array.isArray(productos) ? productos.filter(Boolean) : [];
+    const max = Number.isFinite(tope) && tope > 0 ? Math.floor(tope) : Infinity;
+    const lista = Array.isArray(productos)
+      ? productos.filter((p) => p && (num(p.vendido) > 0 || num(p.unidades) > 0))
+      : [];
     const vd = (p) => (p.ads ? num(p.ads.venta_directa) : 0);
     return lista
       .map((p, i) => ({ p, i }))
@@ -97,8 +124,9 @@
           costo: r2(p.ads.costo),
           venta_directa: r2(p.ads.venta_directa),
           unidades_directas: Math.round(num(p.ads.unidades_directas)),
+          unidades_total: unidadesAds(p.ads),
         } : null,
-        conversion: p.ads ? conversion(p.ads.unidades_directas, p.ads.clics) : null,
+        conversion: p.ads ? conversion(unidadesAds(p.ads), p.ads.clics) : null,
       }));
   }
 
@@ -294,8 +322,8 @@
   }
 
   const API = {
-    ZONA, TOPE_RANKING,
-    r2, pct, conversion, acos, tacos, indicadores,
+    ZONA,
+    r2, pct, conversion, acos, acosMl, tacos, unidadesAds, indicadores,
     ranking, cortarHoras, ultimoConDato, serieDelDia,
     moneda, entero, porcentaje, monedaCorta,
     partesAR, hoyAR, horaAR, horaMinAR, msHastaMedianoche, fechaCorta, fechaLarga,

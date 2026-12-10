@@ -100,19 +100,23 @@ RPCs públicas (SECURITY DEFINER, `SET search_path = public, pg_temp`, chequeo d
   "ventas": { "bruta": 7240062.44, "pedidos": 98, "unidades": 106 },
   "ads": { "disponible": true, "impresiones": 254028, "clics": 1577, "costo": 325800.10,
            "venta_directa": 3209752.22, "venta_indirecta": 410000.00, "venta_total": 3619752.22,
-           "unidades_directas": 106, "unidades_indirectas": 12 },
+           "unidades_directas": 106, "unidades_indirectas": 12, "unidades_total": 118 },
   "productos": [
     { "item_id": "MLA123", "titulo": "…", "thumbnail": "https://…", "permalink": "https://…",
       "vendido": 480000.00, "unidades": 4,
-      "ads": { "impresiones": 1200, "clics": 40, "costo": 9000.00, "venta_directa": 240000.00, "unidades_directas": 2 } }
+      "ads": { "impresiones": 1200, "clics": 40, "costo": 9000.00, "venta_directa": 240000.00,
+               "unidades_directas": 2, "unidades_total": 3 } }
   ]
 }
 ```
 
    Reglas:
-   - **Venta del día** = pedido con `date_closed` dentro del día en hora Argentina y `status in ('paid','partially_refunded')`. Las canceladas no cuentan.
-   - `bruta` = suma de `total_amount` por pedido. `horas_*[h]` = suma de `total_amount` de los pedidos cuyo `date_closed` (hora Argentina) cae en la hora `h` (una venta de las 17:40 va en la hora 17).
-   - `productos` = todos los productos vendidos ese día (agrupados por `item_id`: `vendido` = Σ `cantidad × precio_unitario`, `unidades` = Σ `cantidad`) **más** los que solo tienen publicidad ese día (con `vendido` 0). `ads` es `null` si el producto no tuvo publicidad. Título/foto: de `ml_items_cache`, si no del ítem del pedido o de publicidad. Sin recortar: el front ordena y se queda con 20.
+   Desde la **0180** los números son los mismos que muestra Grow Sellers en "Ventas de hoy en vivo" (la referencia del dueño):
+   - **Venta del día** = pedido con `date_created` (si faltara, `date_closed`) dentro del día en hora Argentina y `status in ('paid','partially_refunded')`. Las canceladas no cuentan. Un pedido creado a las 23:59 y pagado a las 00:05 es de ayer.
+   - `bruta` = Σ `cantidad × precio_unitario` de las líneas de esos pedidos (sin envío ni otros cargos; por eso no se usa `total_amount`). `horas_*[h]` = lo mismo, por la hora de **creación** del pedido (hora Argentina): un pedido creado a las 17:38 va en la hora 17. La curva de hoy suma exactamente la `bruta`.
+   - `ads.unidades_total` y `productos[].ads.unidades_total` = unidades por publicidad **directas + indirectas** (el `units_quantity` de ML; si una fila lo trae en 0, vale directas + indirectas).
+   - `productos` = solo los productos vendidos ese día (agrupados por `item_id`: `vendido` = Σ `cantidad × precio_unitario`, `unidades` = Σ `cantidad`), todos, sin recortar. Los que solo tuvieron publicidad no entran. `ads` es `null` si el producto no tuvo publicidad hoy. Título/foto: de `ml_items_cache`, si no del ítem del pedido o de publicidad.
+   - (Hasta la 0179: día por `date_closed`, `bruta` = Σ `total_amount`, y `productos` incluía los de solo publicidad con `vendido` 0.)
    - `ads.disponible` = false si la cuenta no tiene anunciante o no hay filas de publicidad del día y nunca hubo sync de publicidad.
 2. `ml_live_desconectar() returns jsonb` — solo `owner`. Borra tokens, pone `ml_cuenta.estado = 'desconectada'`. No borra ventas.
 
@@ -198,10 +202,12 @@ La pantalla tiene **cuatro zonas de arriba abajo**: cabecera centrada, tarjeta d
   | --- | --- | --- |
   | Fila 1, izquierda | Impresiones | ojo |
   | Fila 1, derecha | Clics | flecha de mouse haciendo clic |
-  | Fila 2, izquierda | Conversión (%) | línea que sube |
-  | Fila 2, derecha | Unidades con publicidad | carrito |
-  | Fila 3, izquierda | ACOS (%) | símbolo de porcentaje |
-  | Fila 3, derecha | TACOS (%) | símbolo de porcentaje |
+  | Fila 2, izquierda | Conversión de publicidad (%) | línea que sube |
+  | Fila 2, derecha | Unidades por publicidad | carrito |
+  | Fila 3, izquierda | ACOS directo (%), con un renglón chico debajo: "Según ML: 8,00 %" | símbolo de porcentaje |
+  | Fila 3, derecha | TACOS (%), con un renglón chico debajo: "Sobre la facturación" | símbolo de porcentaje |
+
+  Cada indicador tiene un `title` con su fórmula. Los dos de la fila 3 llevan renglón chico para que sus números queden a la misma altura.
 
   Publicidad no disponible: los 6 valores muestran "—" y abajo del bloque una nota chica "Publicidad no disponible".
 
@@ -214,11 +220,11 @@ La pantalla tiene **cuatro zonas de arriba abajo**: cabecera centrada, tarjeta d
   - Al pasar el mouse: `interaction: { mode: 'index', intersect: false }`, una línea vertical fina en esa hora (plugin propio en línea) y un recuadro con la hora ("14 hs") y lo vendido ayer y hoy en esa hora, en pesos. El recuadro no se sale del gráfico.
   - Destruir el chart al desmontar.
 
-- **Bloque derecho, "Top 20 de hoy".** Título centrado. Lista con **su propio scroll** que llena el alto del bloque (la página no se alarga). Cada fila mide ~90 px y la separa de la siguiente una línea fina gris. Click en la fila abre `permalink` en otra pestaña.
+- **Bloque derecho, "Más vendidos de hoy".** Todos los productos vendidos hoy (no solo 20). Título centrado. Lista con **su propio scroll** que llena el alto del bloque (la página no se alarga). Cada fila mide ~90 px y la separa de la siguiente una línea fina gris. Click en la fila abre `permalink` en otra pestaña.
   - A la izquierda, foto cuadrada de 50 × 50 px con esquinas redondeadas (o un placeholder gris si no hay foto).
-  - A la derecha, de arriba abajo: el código de la publicación muy chico y gris (cortado con "…" si no entra, `title` con el código entero); el título en **dos líneas como máximo** con "…"; "Vendido: **$ X**" con la cifra en negrita y en el color principal; si tuvo publicidad, una píldora chica con borde y un punto que dice "Ads"; y una línea chica en gris "Unid.: 62 · Imp.: 28.079 · Clics: 496 · Conv.: 7,66 %" (sin publicidad, solo "Unid.: X").
+  - A la derecha, de arriba abajo: el código de la publicación muy chico y gris (cortado con "…" si no entra, `title` con el código entero); el título en **dos líneas como máximo** con "…"; "Vendido: **$ X**" con la cifra en negrita y en el color principal; si tuvo publicidad hoy, una píldora chica con borde y un punto que dice "Publicidad"; y una línea chica en gris "Unid.: 62 · Imp.: 28.079 · Clics: 496 · Conv.: 7,66 %" (sin publicidad, solo "Unid.: X").
   - En la **esquina superior derecha** de la fila, una etiqueta oscura (fondo `--ink`, texto blanco) con el puesto: "#1", "#2"… El #1 lleva además un icono de llama. Dejar padding a la derecha del texto para que la etiqueta no pise el código ni el título.
-  - Los productos con publicidad que hoy no vendieron entran con $ 0 (ya vienen así en `productos`).
+  - Los productos con publicidad que hoy no vendieron **no** entran (igual que Grow Sellers).
   - Si la facturación bruta del día es 0: en lugar de la lista, "Todavía no hay ventas hoy".
 
 **4. Anchos.** Los cortes se miden por el **ancho del módulo**, no de la ventana, porque la barra lateral de Makario ocupa 196 px. Envolver la grilla en un div nuevo con `container: mll-zona / inline-size` y usar `@container mll-zona (...)`. No ponerlo en `.mll-page` (ahí se pinta `ConfirmModal` sin portal y `position: fixed` se rompería).
@@ -239,10 +245,13 @@ En los anchos más angostos se achican paddings, el círculo de los iconos (hast
 ### 5.3 Fórmulas (en el motor, redondeo a 2 decimales; si algún operando es 0 → 0)
 
 - Facturación bruta = `ventas.bruta`. Facturación por publicidad = `ads.venta_directa`.
-- Conversión % = `unidades_directas / clics × 100`.
-- ACOS % = `costo / venta_directa × 100`.
+- Unidades por publicidad = `unidades_total` (directas + indirectas; si no viene, `unidades_directas + unidades_indirectas`).
+- Conversión % = `unidades por publicidad / clics × 100`.
+- ACOS directo % = `costo / venta_directa × 100` (el que muestra Grow Sellers).
+- ACOS según ML % = `costo / venta_total × 100` (venta por publicidad directa + indirecta; es la definición de Mercado Libre y siempre da igual o menos).
 - TACOS % = `costo / bruta × 100`.
-- Ranking: ordenar `productos` por `vendido` desc, desempate por `ads.venta_directa` desc, quedarse con 20. Conversión por producto = `ads.unidades_directas / ads.clics × 100`.
+- Ranking: solo productos con `vendido` o `unidades` > 0, ordenados por `vendido` desc, desempate por `ads.venta_directa` desc y después por orden de llegada. Sin tope. Conversión por producto = `ads.unidades_total / ads.clics × 100`.
+- Control contra la pantalla de Grow Sellers de las 17:51 (informe): impresiones 252.387, clics 1.552, unidades 101 (78 + 23), conversión 6,51 %, ACOS directo 10,32 %, ACOS ML 8,00 %, TACOS 4,92 %; en el ranking, 37 / 496 = 7,46 %. Está en `tests/ml-live-test.js`.
 - Corte de hora: con la hora actual `h`, la serie de hoy tiene valores en `0..h` y `null` después. Para un día pasado, las 24 horas.
 
 ### 5.4 Formatos (es-AR)
@@ -254,11 +263,11 @@ En los anchos más angostos se achican paddings, el círculo de los iconos (hast
 
 ## 6. Pruebas
 
-- `tests/ml-live-test.js` para el motor: fórmulas con números a mano, guardas en 0, ranking (nunca más de 20, orden y desempate), corte de hora (hora en curso con su valor, después `null`), día pasado con 24 horas, formatos (`$ 7.240.062,44`, `6,72 %`).
+- `tests/ml-live-test.js` para el motor: fórmulas con números a mano, guardas en 0, los números de la pantalla de Grow Sellers, ranking (solo vendidos, sin tope, orden y desempate), corte de hora (hora en curso con su valor, después `null`), día pasado con 24 horas, formatos (`$ 7.240.062,44`, `6,72 %`).
 - Sumar la suite a `tests/run-all.js` (`SUITES`) y actualizar el conteo de la cabecera.
 - `npm test` y el chequeo de JSX (`tests/checkjsx.js`: no repetir nombres `const` de nivel superior entre scripts).
 - SQL: revisar a mano que sea idempotente. Si hay `deno`, `deno check` de las funciones.
 
 ## 7. Fuera de alcance (más adelante)
 
-ACOS calculado como lo hace Mercado Libre, selector de días, varias cuentas, versión móvil (`/m/`), pg_cron para sincronizar con la pantalla cerrada.
+Selector de días, varias cuentas, versión móvil (`/m/`), pg_cron para sincronizar con la pantalla cerrada.

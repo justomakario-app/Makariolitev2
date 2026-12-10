@@ -125,26 +125,39 @@ function MllIndicadores({ ind, cuenta }) {
   const sinAds = !ind.adsDisponible;
   /* "6,72 %" → "6,72" y el "%" aparte, más chico y gris. */
   const sinPct = (v) => M.porcentaje(v).replace(/\s*%$/, '');
+  /* Mismas cuentas que Grow Sellers; cada etiqueta dice qué mide y el
+     title (al pasar el mouse) da la fórmula. ACOS y TACOS (la última
+     fila) llevan un renglón chico debajo, los dos, para que sus números
+     queden a la misma altura. */
   const lista = [
-    { k: 'imp',   label: 'Impresiones',             ico: 'ojo',        valor: M.entero(ind.impresiones) },
-    { k: 'clics', label: 'Clics',                   ico: 'clic',       valor: M.entero(ind.clics) },
-    { k: 'conv',  label: 'Conversión',              ico: 'sube',       valor: sinPct(ind.conversion), pct: true },
-    { k: 'unid',  label: 'Unidades con publicidad', ico: 'carrito',    valor: M.entero(ind.unidadesAds) },
-    { k: 'acos',  label: 'ACOS',                    ico: 'porcentaje', valor: sinPct(ind.acos), pct: true },
-    { k: 'tacos', label: 'TACOS',                   ico: 'porcentaje', valor: sinPct(ind.tacos), pct: true },
+    { k: 'imp',   label: 'Impresiones', ico: 'ojo', valor: M.entero(ind.impresiones),
+      ayuda: 'Veces que se mostraron tus anuncios hoy' },
+    { k: 'clics', label: 'Clics', ico: 'clic', valor: M.entero(ind.clics),
+      ayuda: 'Clics en tus anuncios hoy' },
+    { k: 'conv',  label: 'Conversión de publicidad', ico: 'sube', valor: sinPct(ind.conversion), pct: true,
+      ayuda: 'Unidades vendidas por publicidad (directas + indirectas) / clics' },
+    { k: 'unid',  label: 'Unidades por publicidad', ico: 'carrito', valor: M.entero(ind.unidadesAds),
+      ayuda: 'Unidades vendidas por publicidad hoy: directas + indirectas' },
+    { k: 'acos',  label: 'ACOS directo', ico: 'porcentaje', valor: sinPct(ind.acos), pct: true,
+      sub: sinAds ? '' : `Según ML: ${M.porcentaje(ind.acosMl)}`,
+      ayuda: 'Inversión en publicidad / venta directa por publicidad. Mercado Libre lo calcula sobre la venta total por publicidad (directa + indirecta): ese es el "Según ML".' },
+    { k: 'tacos', label: 'TACOS', ico: 'porcentaje', valor: sinPct(ind.tacos), pct: true,
+      sub: sinAds ? '' : 'Sobre la facturación',
+      ayuda: 'Inversión en publicidad / facturación bruta del día' },
   ];
   const ultimaAds = cuenta && cuenta.ultima_sync_ads_at ? M.horaMinAR(cuenta.ultima_sync_ads_at) : '';
   return (
     <>
       <div className={'mll-inds' + (sinAds ? ' mll-inds-off' : '')}>
         {lista.map((x) => (
-          <div key={x.k} className={'mll-ind mll-ind-' + x.k}>
+          <div key={x.k} className={'mll-ind mll-ind-' + x.k} title={x.ayuda}>
             <span className="mll-ind-ico"><MllGlifo n={x.ico} s={20}/></span>
             <span className="mll-ind-label">{x.label}</span>
             <span className="mll-ind-valor">
               {sinAds ? '—' : x.valor}
               {!sinAds && x.pct && <small className="mll-ind-pct">%</small>}
             </span>
+            {x.sub !== undefined && <small className="mll-ind-sub">{x.sub}</small>}
           </div>
         ))}
       </div>
@@ -315,7 +328,7 @@ function MllGrafico({ hoy, ayer, cargando }) {
   );
 }
 
-/* ── 3c. "Top 20 de hoy" (scroll propio) ── */
+/* ── 3c. "Más vendidos de hoy": todos los vendidos, con scroll propio ── */
 function MllRanking({ lista, sinVentas }) {
   const M = window.MlLiveMotor;
   if (sinVentas) {
@@ -344,13 +357,13 @@ function MllRanking({ lista, sinVentas }) {
               <div className="mll-prod-tit" title={p.titulo || ''}>{p.titulo || 'Sin título'}</div>
               <div className="mll-prod-vend-fila">
                 <span className="mll-prod-vend">Vendido: <b>{M.moneda(p.vendido)}</b></span>
-                {p.ads && <span className="mll-pill-ads"><i aria-hidden="true"/>Ads</span>}
+                {p.ads && <span className="mll-pill-ads" title="Tuvo publicidad hoy"><i aria-hidden="true"/>Publicidad</span>}
               </div>
               <div className="mll-prod-met">
                 <span>Unid.: {M.entero(p.unidades)}</span>
                 {p.ads && <span>Imp.: {M.entero(p.ads.impresiones)}</span>}
                 {p.ads && <span>Clics: {M.entero(p.ads.clics)}</span>}
-                {p.ads && <span>Conv.: {M.porcentaje(p.conversion)}</span>}
+                {p.ads && <span title="Unidades vendidas por publicidad / clics">Conv.: {M.porcentaje(p.conversion)}</span>}
               </div>
             </div>
           </>
@@ -615,8 +628,8 @@ function MllPantalla() {
   const actualizadoHHMM = dia && dia.ahora ? M.horaMinAR(dia.ahora) : (cargadoAt ? M.horaMinAR(cargadoAt) : '');
   const textoErrorRed = 'No pudimos cargar los datos. Lo intentamos de nuevo en unos minutos.';
 
-  /* Sin facturación bruta hoy, el ranking muestra el aviso en vez de la
-     lista (aunque haya productos con publicidad en $ 0). */
+  /* Sin facturación bruta hoy (o sin productos vendidos), el ranking
+     muestra el aviso en vez de la lista. */
   const sinVentasHoy = !(ind.bruta > 0) || lista.length === 0;
   const errorSinDatos = sinDatos && !cargando && fallos > 0;
 
@@ -699,7 +712,7 @@ function MllPantalla() {
                 <MllGrafico hoy={serieHoy} ayer={serieAyer} cargando={bloquesCargando}/>
               </section>
               <section className="card mll-bloque mll-b-rank">
-                <MllBloqueCab titulo="Top 20 de hoy"/>
+                <MllBloqueCab titulo="Más vendidos de hoy"/>
                 {bloquesCargando ? <MllCargando/> : <MllRanking lista={lista} sinVentas={sinVentasHoy}/>}
               </section>
             </div>

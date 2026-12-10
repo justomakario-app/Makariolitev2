@@ -1082,6 +1082,10 @@ commit;
    2020-03-10 para no chocar con ventas reales. Si un ASSERT falla, la
    transacción aborta con el mensaje del caso.
 
+   OJO: con la 0180 aplicada, ml_live_dia cuenta por date_created y
+   suma las líneas, así que los pasos 3 y 4 de acá fallan a propósito.
+   En ese caso correr los smoke tests del pie de la 0180 (los reemplazan).
+
 begin;
 
 -- 0) Sesión de un owner activo (auth.uid() lee request.jwt.claims) y cuenta de prueba.

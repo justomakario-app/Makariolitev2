@@ -3,11 +3,14 @@
    No prueba que la pantalla se dibuje. Prueba lo que, si está mal, nadie
    ve a simple vista:
 
-     · FÓRMULAS — conversión, ACOS y TACOS con números hechos a mano, y
-       que cualquier operando en 0 dé 0 (nunca Infinity ni NaN en pantalla).
+     · FÓRMULAS — conversión, ACOS (directo y el de ML) y TACOS con
+       números hechos a mano, que cualquier operando en 0 dé 0 (nunca
+       Infinity ni NaN en pantalla), y que la pantalla de Grow Sellers del
+       informe (17:51) dé exactamente lo mismo acá.
 
-     · RANKING — nunca más de 20, ordenado por lo vendido, desempatado por
-       lo vendido con publicidad, sin tocar el arreglo original.
+     · RANKING — solo lo vendido, todo (sin tope), ordenado por lo vendido,
+       desempatado por lo vendido con publicidad, sin tocar el arreglo
+       original.
 
      · CORTE DE HORA — la curva de hoy llega hasta la hora en curso con su
        valor y después es null (no 0: un 0 la haría desplomarse). Un día
@@ -96,6 +99,7 @@ igual('conversión sin unidades = 0', M.conversion(0, 10), 0);
 igual('ACOS sin venta por publicidad = 0', M.acos(1500, 0), 0);
 igual('ACOS sin costo = 0', M.acos(0, 1500), 0);
 igual('TACOS sin facturación = 0', M.tacos(1500, 0), 0);
+igual('ACOS de ML sin venta total = 0', M.acosMl(1500, 0), 0);
 igual('null / undefined / texto no dan NaN', M.pct(null, undefined) + M.pct('x', 3) + M.pct(3, 'y'), 0);
 
 /* El día de ejemplo de la spec (4.1). */
@@ -113,16 +117,50 @@ const DIA = {
 const ind = M.indicadores(DIA);
 igual('facturación bruta = ventas.bruta', ind.bruta, 7240062.44);
 igual('facturación por publicidad = ads.venta_directa', ind.porPublicidad, 3209752.22);
-igual('indicador conversión', ind.conversion, 6.72);
-igual('indicador ACOS', ind.acos, 10.15);
+// (106 directas + 12 indirectas) / 1.577 × 100 = 7,4825… → 7,48
+igual('indicador conversión = (directas + indirectas) / clics', ind.conversion, 7.48);
+igual('indicador ACOS directo', ind.acos, 10.15);
+// 325.800,10 / 3.619.752,22 × 100 = 9,0006… → 9
+igual('indicador ACOS de ML = costo / venta total por publicidad', ind.acosMl, 9);
 igual('indicador TACOS', ind.tacos, 4.5);
 igual('indicador impresiones', ind.impresiones, 254028);
-igual('indicador unidades con publicidad (directas)', ind.unidadesAds, 106);
+igual('indicador unidades por publicidad (directas + indirectas)', ind.unidadesAds, 118);
 igual('pedidos y unidades', `${ind.pedidos}/${ind.unidades}`, '98/106');
+
+/* Si el servidor ya manda unidades_total (0180), se usa ese; si vino en 0
+   con directas/indirectas cargadas, gana la suma. */
+igual('unidades_total del servidor', M.unidadesAds({ unidades_total: 120, unidades_directas: 106, unidades_indirectas: 12 }), 120);
+igual('unidades_total en 0 no tapa a las directas', M.unidadesAds({ unidades_total: 0, unidades_directas: 1 }), 1);
+igual('sin nada: 0', M.unidadesAds(undefined), 0);
+const sinTotal = M.indicadores(Object.assign({}, DIA, { ads: Object.assign({}, DIA.ads, { venta_total: 0 }) }));
+igual('ACOS de ML sin venta_total: usa directa + indirecta', sinTotal.acosMl, 9);
+
+/* La pantalla de Grow Sellers del informe (hoy 17:51). Mismos datos de
+   entrada → mismos números en pantalla. */
+console.log('\nA · igual que Grow Sellers (pantalla de las 17:51)');
+const GS = M.indicadores({
+  ventas: { bruta: 6564842.44, pedidos: 0, unidades: 165 },
+  ads: { disponible: true, impresiones: 252387, clics: 1552, costo: 323301.26,
+         venta_directa: 3131442.22, venta_indirecta: 912066.66, venta_total: 4043508.88,
+         unidades_directas: 78, unidades_indirectas: 23, unidades_total: 101 },
+});
+igual('Facturación bruta $ 6.564.842,44', M.moneda(GS.bruta), '$ 6.564.842,44');
+igual('Facturación ads $ 3.131.442,22 (sin indirectas)', M.moneda(GS.porPublicidad), '$ 3.131.442,22');
+igual('Impresiones 252.387', M.entero(GS.impresiones), '252.387');
+igual('Clics 1.552', M.entero(GS.clics), '1.552');
+igual('Unidades por publicidad 101 (78 + 23)', M.entero(GS.unidadesAds), '101');
+igual('Conversión 6,51 %', M.porcentaje(GS.conversion), '6,51 %');
+igual('ACOS directo 10,32 %', M.porcentaje(GS.acos), '10,32 %');
+igual('ACOS según ML 8,00 %', M.porcentaje(GS.acosMl), '8,00 %');
+igual('TACOS 4,92 %', M.porcentaje(GS.tacos), '4,92 %');
+const gsProd = M.ranking([{ item_id: 'MLA3211845924', vendido: 2117390, unidades: 55,
+  ads: { impresiones: 28079, clics: 496, unidades_directas: 30, unidades_indirectas: 7, unidades_total: 37 } }])[0];
+igual('ranking: Ventas $ 2.117.390,00 (55 × 38.498)', M.moneda(gsProd.vendido), '$ 2.117.390,00');
+igual('ranking: Conv. 7,46 % (37 / 496)', M.porcentaje(gsProd.conversion), '7,46 %');
 
 const sinAds = M.indicadores(Object.assign({}, DIA, { ads: { disponible: false, clics: 10, costo: 5 } }));
 check('sin publicidad: los 6 indicadores quedan en null ("—")',
-  ['impresiones', 'clics', 'conversion', 'unidadesAds', 'acos', 'tacos'].every((k) => sinAds[k] === null) && sinAds.porPublicidad === null);
+  ['impresiones', 'clics', 'conversion', 'unidadesAds', 'acos', 'acosMl', 'tacos'].every((k) => sinAds[k] === null) && sinAds.porPublicidad === null);
 igual('sin publicidad: la venta sigue', sinAds.bruta, 7240062.44);
 const vacio = M.indicadores(null);
 check('día vacío (null) no rompe: todo en 0 y sin publicidad', vacio.bruta === 0 && vacio.pedidos === 0 && vacio.adsDisponible === false);
@@ -135,14 +173,15 @@ const muchos = Array.from({ length: 27 }, (_, i) => ({
 }));
 const congelado = JSON.stringify(muchos);
 const top = M.ranking(muchos);
-igual('nunca más de 20', top.length, 20);
+igual('sin tope: devuelve los 27 vendidos (la lista tiene scroll)', top.length, 27);
 check('ordenado por vendido de mayor a menor',
   top.every((p, i) => i === 0 || top[i - 1].vendido >= p.vendido));
-mismo('puestos del 1 al 20', top.map((p) => p.puesto), Array.from({ length: 20 }, (_, i) => i + 1));
+mismo('puestos del 1 al 27', top.map((p) => p.puesto), Array.from({ length: 27 }, (_, i) => i + 1));
 igual('no toca el arreglo original', JSON.stringify(muchos), congelado);
-igual('con menos de 20 devuelve todos', M.ranking(muchos.slice(0, 3)).length, 3);
-igual('el tope se puede achicar', M.ranking(muchos, 5).length, 5);
+igual('el tope sigue siendo opcional', M.ranking(muchos, 5).length, 5);
 mismo('sin productos: lista vacía', M.ranking(undefined), []);
+mismo('solo publicidad (vendido 0, sin unidades): no entra',
+  M.ranking([{ item_id: 'X', vendido: 0, unidades: 0, ads: { clics: 9 } }, { item_id: 'Y', vendido: 10, unidades: 1 }]).map((p) => p.item_id), ['Y']);
 
 const empate = M.ranking([
   { item_id: 'MLA1', vendido: 1000, ads: null },
@@ -151,11 +190,15 @@ const empate = M.ranking([
   { item_id: 'MLA4', vendido: 5000, ads: null },
   { item_id: 'MLA5', vendido: 0,    ads: { venta_directa: 999, clics: 3, unidades_directas: 0 } },
 ]);
-mismo('desempate por venta con publicidad (sin publicidad cuenta como 0)',
-  empate.map((p) => p.item_id), ['MLA4', 'MLA3', 'MLA2', 'MLA1', 'MLA5']);
+mismo('desempate por venta con publicidad; lo no vendido (MLA5) no entra',
+  empate.map((p) => p.item_id), ['MLA4', 'MLA3', 'MLA2', 'MLA1']);
 const conAds = M.ranking([{ item_id: 'MLA9', vendido: 480000, unidades: 4,
   ads: { impresiones: 1200, clics: 40, costo: 9000, venta_directa: 240000, unidades_directas: 2 } }])[0];
-igual('conversión por producto = unidades directas / clics (2/40 = 5)', conAds.conversion, 5);
+igual('conversión por producto sin unidades_total (0179) = directas / clics (2/40 = 5)', conAds.conversion, 5);
+const conTotal = M.ranking([{ item_id: 'MLA8', vendido: 1, unidades: 1,
+  ads: { clics: 40, unidades_directas: 2, unidades_total: 3 } }])[0];
+igual('conversión por producto = unidades_total / clics (3/40 = 7,5)', conTotal.conversion, 7.5);
+igual('el producto lleva unidades_total', conTotal.ads.unidades_total, 3);
 igual('producto sin publicidad: conversión null', empate[0].conversion, null);
 igual('producto con clics en 0: conversión 0', empate[1].conversion, 0);
 const tieTotal = M.ranking([{ item_id: 'A', vendido: 1 }, { item_id: 'B', vendido: 1 }, { item_id: 'C', vendido: 1 }]);

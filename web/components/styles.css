@@ -3781,6 +3781,13 @@ select.rev-campo-input { font-family: var(--font); cursor: pointer; }
   font-size: clamp(13px, 16cqi, 22px);
 }
 .mll-ind-pct { margin-left: 2px; font-size: 0.62em; font-weight: 600; color: var(--ink-muted); }
+/* Renglón chico debajo de ACOS y TACOS ("Según ML: 8,00 %"). Reserva su
+   alto aunque esté vacío, así los dos números de la fila quedan parejos. */
+.mll-ind-sub {
+  max-width: 100%; min-height: 1.35em; margin-top: -3px;
+  font-size: 10px; font-weight: 600; line-height: 1.35; color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
 .mll-inds-off .mll-ind-valor { color: var(--ink-faint); }
 .mll-inds-off .mll-ind-ico { color: var(--ink-faint); }
 .mll-nota {
@@ -3792,7 +3799,7 @@ select.rev-campo-input { font-family: var(--font); cursor: pointer; }
 .mll-graf-cuerpo { position: relative; flex: 1 1 0; min-height: 0; }
 .mll-graf-lienzo { position: absolute; inset: 8px 14px 12px 8px; }
 
-/* 3c. Top 20 de hoy: scroll propio */
+/* 3c. Más vendidos de hoy: todos los vendidos, scroll propio */
 .mll-rank-lista { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .mll-prod {
   position: relative;
