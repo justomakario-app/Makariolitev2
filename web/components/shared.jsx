@@ -57,6 +57,8 @@ const Icon = ({ n, s = 16, c = 'currentColor' }) => {
     case 'clip':       return <svg {...props}><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>;
     case 'file':       return <svg {...props}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>;
     case 'megaphone':  return <svg {...props}><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>;
+    /* Línea de pulso cardíaco (Mercado Libre Live) */
+    case 'pulso':      return <svg {...props}><path d="M2 12h4.5l2-4.5 3.5 10 3-8 2 2.5H22"/></svg>;
     default: return null;
   }
 };

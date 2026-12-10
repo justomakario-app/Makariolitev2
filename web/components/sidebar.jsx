@@ -26,6 +26,7 @@ function Sidebar({ current, onNav, onLogout, unread }) {
     { id:'rrhh',           label:'Recursos Humanos',   icon:'users' },
     { id:'marketing',      label:'Marketing',          icon:'megaphone' },
     { id:'metricas-seller', label:'Métricas Seller',   icon:'chart' },
+    { id:'ml-live',        label:'Mercado Libre Live', icon:'pulso' },
 
     { sec:'otros', label:'Otros' },
     { id:'historico',     label:'Histórico',          icon:'history' },

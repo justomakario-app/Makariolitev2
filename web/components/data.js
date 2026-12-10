@@ -325,7 +325,7 @@ window.MOCK = {
   },
 
   ROLE_NAV: {
-    owner:     { landing:'dashboard',        items:['dashboard','colecta','flex','tiendanube','distribuidor','no_flex','correo_argentino','produccion-hub','registrar','historico','catalogo','equipo','notificaciones','perfil','administracion','ventas','finanzas','rrhh','marketing','metricas-seller'] },
+    owner:     { landing:'dashboard',        items:['dashboard','colecta','flex','tiendanube','distribuidor','no_flex','correo_argentino','produccion-hub','registrar','historico','catalogo','equipo','notificaciones','perfil','administracion','ventas','finanzas','rrhh','marketing','metricas-seller','ml-live'] },
     admin:     { landing:'dashboard',        items:['dashboard','colecta','flex','tiendanube','distribuidor','no_flex','correo_argentino','produccion-hub','registrar','historico','catalogo','equipo','notificaciones','perfil','administracion'] },
     encargado: { landing:'produccion-hub',   items:['produccion-hub','registrar','notificaciones','perfil'] },
     cnc:       { landing:'produccion-hub',   items:['produccion-hub','registrar','perfil'] },
@@ -475,6 +475,9 @@ window.MODULE_TO_NAV = {
      herramienta de decisión de compra, no de operación. Un admin la ve solo
      si se le da la fila explícita en user_module_permissions. */
   'metricas-seller': ['metricas-seller'],
+  /* Mercado Libre Live. Igual que Métricas Seller: no está en ROLE_NAV.admin;
+     un admin la ve solo con la fila explícita en user_module_permissions. */
+  'ml-live': ['ml-live'],
 };
 
 /* Items que un admin permisionado SIEMPRE ve (además de sus módulos). */

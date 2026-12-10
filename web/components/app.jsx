@@ -33,6 +33,33 @@ function App() {
     }
   }, [logged, M.user.role, didLanding]);
 
+  /* Regreso de Mercado Libre (?ml=conectado|error|cancelado): ml-live-data
+     lo guardó al cargar. Se consume una sola vez (eso limpia la URL) y, si
+     el usuario ve el módulo, se entra a Mercado Libre Live con el resultado
+     en NAV_INTENT para que la pantalla muestre el aviso. Va en un efecto
+     propio, DESPUÉS del de aterrizaje (su setPage gana en el mismo commit),
+     y espera al bootstrap: un admin con permiso de módulo todavía no tiene
+     sus permisos cargados cuando App se monta (o cuando salta el failsafe de
+     8 s), y consumirlo ahí perdía el aviso. Sin array de dependencias: se
+     revisa en cada emit del bus; sin ?ml= sale en la primera línea. */
+  useEffect(() => {
+    if (!logged || !M.bootstrapped) return;
+    const ML = window.ML_LIVE_DATA;
+    if (!ML || !ML.hayRetorno || !ML.hayRetorno()) return;
+    const puede = !!(window.canSeeNav && window.canSeeNav('ml-live') && window.MlLivePage);
+    /* Admin sin permisos cargados todavía: esperar al próximo emit (con tope
+       de 1 min desde que cargó la página, para no dejar la URL sucia). */
+    const esperarPermisos = !puede && M.user.role === 'admin'
+      && !(M.userPermissions || []).length
+      && typeof performance !== 'undefined' && performance.now() < 60 * 1000;
+    if (esperarPermisos) return;
+    const mlRetorno = ML.tomarRetorno();
+    if (mlRetorno && puede) {
+      window.NAV_INTENT = { page: 'ml-live', mlRetorno };
+      setPage('ml-live');
+    }
+  });
+
   const handleLogout = async () => {
     try { await window.MOCK_ACTIONS.logout(); }
     catch (e) { console.error(e); }
@@ -115,6 +142,12 @@ function App() {
     if (p === 'metricas-seller') {
       if (!canSee('metricas-seller')) return <DashboardPage onNav={setPage}/>;
       return window.MetricasSellerPage ? <window.MetricasSellerPage/> : <DashboardPage onNav={setPage}/>;
+    }
+    /* Mercado Libre Live: ventas de hoy de la cuenta de ML, casi en vivo.
+       Mismo criterio: sin permiso o sin el archivo, al dashboard. */
+    if (p === 'ml-live') {
+      if (!canSee('ml-live')) return <DashboardPage onNav={setPage}/>;
+      return window.MlLivePage ? <window.MlLivePage/> : <DashboardPage onNav={setPage}/>;
     }
 
     if (p === 'ventas') {

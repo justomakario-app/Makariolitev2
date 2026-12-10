@@ -135,6 +135,30 @@ El veredicto GO inicial fue **rechazado por el dueño**: faltaban 4 correcciones
 
 ## Registro de tareas
 
+### [2026-12-09] Mercado Libre Live — ventas del día en vivo, solo con Supabase · `0179`
+
+Módulo nuevo para el dueño (`ml-live`; un admin lo ve solo con la fila explícita en `user_module_permissions`, igual que Métricas Seller). Muestra la facturación del día de la cuenta de Mercado Libre, 6 indicadores de publicidad, la curva de ventas por hora (hoy vs. ayer) y el Top 20 de hoy. Spec completa en `docs/mercado-libre-live.md`.
+
+**Cómo llega el dato, sin n8n ni Cloudflare:**
+
+| pieza | qué hace |
+|---|---|
+| `ml_oauth` (Edge Function, `verify_jwt` false) | conecta la cuenta con OAuth + PKCE; vuelve a `/?ml=ok` o `/?ml=cancelado` |
+| `ml_webhook` (Edge Function, `verify_jwt` false) | recibe `orders_v2` y escribe en `ml_ventas` → la pantalla se entera por Realtime |
+| `ml_sync` (Edge Function) | trae publicidad y repasa pedidos; la pantalla abierta la llama cada 15 min y con "Actualizar" |
+| `ml_live_dia(jsonb)` · `ml_live_desconectar()` | RPCs que arman el día y desconectan la cuenta |
+| `nginx.conf` | `/ml/callback` y `/ml/notificaciones` → Supabase, con `resolver 127.0.0.11` y `proxy_pass` por variable (si Supabase no resuelve, nginx igual arranca) |
+
+**Front:** `ml-live-motor.js` (fórmulas, formato es-AR, ranking; probado por `tests/ml-live-test.js`, 138 checks), `ml-live-data.jsx` (RPC + Realtime), `ml-live.jsx` (pantalla). El layout responde al **ancho del módulo** con container queries, no al de la ventana: 3 columnas desde 1100 px de módulo, gráfico arriba debajo de 900, una columna debajo de 640.
+
+**Fórmulas:** Conversión = unidades con publicidad / clics · ACOS = costo / venta por publicidad · TACOS = costo / facturación bruta (×100). Divisor 0 → 0, nunca `Infinity`.
+
+**El secreto de la app de ML** vive solo en los secrets de Supabase. No está ni va en ningún archivo del repo.
+
+**Estado:** código y pruebas listos en `feature/ml-live`. Falta, con OK del dueño en cada paso: aplicar `0179`, desplegar las 3 funciones, Deploy en EasyPanel (verificar `nginx -t` y que `/etc/resolv.conf` tenga `127.0.0.11`), `curl -sI "https://justomakario.lat/ml/callback?error=access_denied"` → 302 a `/?ml=cancelado`, y conectar la cuenta desde la pantalla.
+
+---
+
 ### [2026-08-20] `justomakario.lat` — el dominio no toca el código, y el redirect de fábrica es el que rompe
 
 Llegó el dominio. Lo primero fue buscar qué había que cambiar en la app: **nada**. Se revisó uno por uno y está bien resuelto de antes:

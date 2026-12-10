@@ -3589,3 +3589,298 @@ select.rev-campo-input { font-family: var(--font); cursor: pointer; }
   .camp-modal .rev-grid-2 { grid-template-columns: 1fr; }
   .camp-resumen-plata { margin-left: 0; }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   Mercado Libre Live (ml-live.jsx) — prefijo .mll-
+   Cuatro zonas centradas: cabecera, tarjeta de facturación y tres bloques
+   de 550 px en fila. Los cortes van por el ANCHO DEL MÓDULO con
+   @container mll-zona (la barra lateral ocupa 196 px), no por la ventana:
+     ≥1100 px   260px | 1fr | 340px
+     900–1099   1fr | 2fr | 1fr
+     640–899    gráfico arriba (380 px); indicadores + ranking abajo
+     <640       una columna: indicadores (auto), gráfico (320), ranking
+   El contenedor es .mll-zona y NO .mll-page: el ConfirmModal se pinta
+   dentro de .mll-page sin portal y con position: fixed.
+   Todas las pistas son minmax(0, …) y los números grandes se achican con
+   cqi: nada empuja, se encima ni se corta.
+   ══════════════════════════════════════════════════════════════════ */
+
+.page.mll-page { margin-left: auto; margin-right: auto; }
+/* 1024–1280 px de ventana: un poco menos de aire a los costados. */
+@media (min-width: 769px) and (max-width: 1280px) {
+  .page.mll-page { padding-left: 24px; padding-right: 24px; }
+}
+.mll-zona { container: mll-zona / inline-size; min-width: 0; }
+
+/* ── 1. Cabecera centrada ── */
+.mll-cabecera {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start; column-gap: 16px; row-gap: 10px;
+  margin-bottom: 18px;
+}
+.mll-cab-lado { min-width: 0; }
+.mll-cab-centro {
+  min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center;
+}
+.mll-titulo-fila { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 2px 10px; }
+.mll-titulo {
+  margin: 0; color: var(--ink); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+  font-size: 26px;
+  font-size: clamp(22px, 2.8cqi, 30px);
+}
+.mll-nick { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); overflow-wrap: anywhere; }
+.mll-actualizado {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.mll-actualizado svg { flex-shrink: 0; color: var(--ink-muted); }
+.mll-actualizado b { font-family: var(--mono); font-weight: 700; color: var(--ink); }
+.mll-oculto { visibility: hidden; }
+.mll-nota-cab { margin: 0; font-size: 11.5px; font-style: italic; line-height: 1.4; color: var(--ink-muted); }
+.mll-controles {
+  min-width: 0; padding-top: 6px;
+  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px;
+}
+.mll-envivo {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
+}
+.mll-latido {
+  flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--red);
+  animation: mll-latido 1.6s ease-in-out infinite;
+}
+@keyframes mll-latido {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(220,38,38,.55); }
+  50%      { transform: scale(1.15); box-shadow: 0 0 0 5px rgba(220,38,38,0); }
+}
+@media (prefers-reduced-motion: reduce) { .mll-latido { animation: none; } }
+.mll-btn-actualizar { padding: 6px 11px; gap: 6px; font-size: 10.5px; white-space: nowrap; }
+.mll-btn-actualizar:disabled { opacity: .6; cursor: default; }
+.mll-loader-chico { width: 12px; height: 12px; flex-shrink: 0; }
+.mll-desconectar {
+  background: none; border: none; padding: 0; cursor: pointer; white-space: nowrap;
+  font-family: var(--font); font-size: 11px; color: var(--ink-muted);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.mll-desconectar:hover { color: var(--ink); }
+
+/* ── Avisos (entre la cabecera y la facturación) ── */
+.mll-banner {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px;
+  padding: 11px 14px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 12.5px; line-height: 1.45;
+}
+.mll-banner svg { flex-shrink: 0; }
+.mll-banner-txt { flex: 1 1 240px; min-width: 0; }
+.mll-banner .btn-primary { margin-left: auto; }
+.mll-banner-error  { background: var(--red-bg);    border-color: rgba(220,38,38,.25); color: #991b1b; }
+.mll-banner-alerta { background: var(--amber-bg);  border-color: #fde68a;             color: #78350f; }
+.mll-banner-info   { background: var(--paper-off); border-color: var(--border-md);    color: var(--ink-soft); }
+.mll-aviso-card {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 28px 24px; font-size: 13px; color: var(--ink-soft); text-align: left;
+}
+
+/* Cuenta sin conectar */
+.mll-conectar {
+  margin-bottom: 10px; padding: 30px 32px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+}
+.mll-conectar-ico {
+  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--paper-dim); color: var(--ink);
+}
+.mll-conectar-tit { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+.mll-conectar-txt { margin: 0; max-width: 580px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
+.mll-conectar-chico { font-size: 12px; color: var(--ink-muted); }
+.mll-conectar .btn-primary { margin-top: 6px; }
+
+/* ── 2. Tarjeta de facturación ── */
+.card.mll-fact {
+  position: relative; overflow: visible; /* la píldora se monta sobre el borde */
+  width: 100%; max-width: 460px; margin: 30px auto 18px; padding: 24px 0 18px;
+}
+.mll-fact-fecha {
+  position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%);
+  max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis;
+  padding: 5px 14px; border-radius: 999px; white-space: nowrap;
+  background: var(--ink); color: var(--paper);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.3;
+}
+.mll-fact-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mll-fact-col {
+  container-type: inline-size; min-width: 0; padding: 0 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+.mll-fact-col + .mll-fact-col { border-left: 1px solid var(--border-md); }
+.mll-fact-label {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--ink-soft);
+}
+.mll-fact-cifra {
+  max-width: 100%; color: var(--ink);
+  font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums;
+  line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere;
+  font-size: 18px;
+  font-size: clamp(13px, 10cqi, 26px);
+}
+.mll-fact-cargando { display: flex; align-items: center; justify-content: center; min-height: 30px; }
+
+/* ── 3. Los tres bloques ── */
+.mll-grid {
+  display: grid; gap: 10px;
+  grid-template-columns: 260px minmax(0, 1fr) 340px;
+  grid-template-areas: "ind graf rank";
+}
+.mll-bloque { height: 550px; min-width: 0; display: flex; flex-direction: column; }
+.mll-b-ind  { grid-area: ind; }
+.mll-b-graf { grid-area: graf; }
+.mll-b-rank { grid-area: rank; }
+.mll-bloque-cab { flex: 0 0 auto; padding: 14px 16px 12px; border-bottom: 1px solid var(--border); }
+.mll-bloque-tit {
+  margin: 0; text-align: center; color: var(--ink-soft);
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.35;
+}
+
+/* Cargando / vacío: llenan el bloque y quedan centrados */
+.mll-cargando {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 36px 16px; font-size: 12px; color: var(--ink-muted);
+}
+.mll-vacio {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 36px 16px; text-align: center; font-size: 12.5px; color: var(--ink-muted);
+}
+.mll-vacio svg { color: var(--ink-faint); }
+
+/* 3a. Indicadores del día: 2 × 3 que ocupan el alto */
+.mll-inds {
+  flex: 1 1 0; min-height: 0; padding: 10px 8px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 4px 6px;
+}
+.mll-ind {
+  container-type: inline-size; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+}
+.mll-ind-ico {
+  flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--paper-dim); color: var(--ink);
+}
+/* La etiqueta reserva siempre 2 renglones: si "Unidades con publicidad"
+   ocupa dos, su número queda a la misma altura que el de al lado. */
+.mll-ind-label {
+  max-width: 100%; min-height: 2.5em; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; line-height: 1.25; color: var(--ink-muted);
+}
+.mll-ind-valor {
+  max-width: 100%; color: var(--ink);
+  font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums;
+  line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere;
+  font-size: 18px;
+  font-size: clamp(13px, 16cqi, 22px);
+}
+.mll-ind-pct { margin-left: 2px; font-size: 0.62em; font-weight: 600; color: var(--ink-muted); }
+.mll-inds-off .mll-ind-valor { color: var(--ink-faint); }
+.mll-inds-off .mll-ind-ico { color: var(--ink-faint); }
+.mll-nota {
+  flex: 0 0 auto; padding: 0 12px 12px; text-align: center;
+  font-size: 11px; line-height: 1.35; color: var(--ink-muted);
+}
+
+/* 3b. Ventas por hora: el lienzo llena el resto del bloque */
+.mll-graf-cuerpo { position: relative; flex: 1 1 0; min-height: 0; }
+.mll-graf-lienzo { position: absolute; inset: 8px 14px 12px 8px; }
+
+/* 3c. Top 20 de hoy: scroll propio */
+.mll-rank-lista { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mll-prod {
+  position: relative;
+  display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 12px; align-items: start;
+  min-height: 90px; padding: 12px 14px; border-bottom: 1px solid var(--border);
+  color: inherit; text-decoration: none; transition: background 0.12s;
+}
+.mll-prod:last-child { border-bottom: none; }
+a.mll-prod:hover { background: var(--paper-off); }
+a.mll-prod:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.mll-puesto {
+  position: absolute; top: 9px; right: 9px; z-index: 1;
+  display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 4px;
+  background: var(--ink); color: var(--paper);
+  font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 1.6; white-space: nowrap;
+}
+.mll-puesto-1 svg { color: #FDBA74; }
+.mll-prod-foto {
+  width: 50px; height: 50px; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden;
+  display: grid; place-items: center; background: var(--paper-dim); color: var(--ink-faint);
+}
+.mll-prod-foto img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; }
+.mll-prod-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+/* Código y título dejan lugar a la etiqueta del puesto (arriba a la derecha). */
+.mll-prod-id {
+  padding-right: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--mono); font-size: 10px; line-height: 1.4; color: var(--ink-muted);
+}
+.mll-prod-tit {
+  padding-right: 40px; overflow-wrap: anywhere;
+  font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mll-prod-vend-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; min-width: 0; }
+.mll-prod-vend { min-width: 0; font-size: 12px; color: var(--ink-soft); }
+/* nowrap: el "$" nunca queda solo en un renglón y el número en otro. */
+.mll-prod-vend b { font-family: var(--mono); font-weight: 700; color: var(--ink); white-space: nowrap; }
+.mll-pill-ads {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 7px; border: 1px solid var(--border-md); border-radius: 999px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 16px; color: var(--ink-soft);
+}
+.mll-pill-ads i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink); }
+.mll-prod-met {
+  display: flex; flex-wrap: wrap; gap: 1px 0; min-width: 0;
+  font-size: 10.5px; line-height: 1.45; color: var(--ink-muted);
+}
+.mll-prod-met span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mll-prod-met span:not(:last-child)::after { content: '·'; margin: 0 6px; }
+
+/* ── Cortes por ancho del módulo ── */
+@container mll-zona (width < 1100px) {
+  .mll-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+  .mll-bloque-cab { padding: 12px 10px 10px; }
+  .mll-bloque-tit { font-size: 10.5px; letter-spacing: 0.08em; }
+  .mll-inds { padding: 8px 4px; gap: 4px; }
+  .mll-ind { gap: 5px; }
+  .mll-ind-ico { width: 42px; height: 42px; }
+  .mll-ind-label { font-size: 10.5px; }
+  .mll-prod { grid-template-columns: 44px minmax(0, 1fr); gap: 9px; padding: 11px 10px; }
+  .mll-prod-foto { width: 44px; height: 44px; }
+  .mll-puesto { top: 8px; right: 7px; }
+  .mll-prod-id, .mll-prod-tit { padding-right: 38px; }
+  .mll-prod-tit { font-size: 12px; }
+  .mll-prod-vend { font-size: 11.5px; }
+  .mll-prod-met { font-size: 10px; }
+}
+@container mll-zona (width < 900px) {
+  .mll-cabecera { grid-template-columns: minmax(0, 1fr); }
+  .mll-cab-lado { display: none; }
+  .mll-controles { justify-content: center; padding-top: 0; }
+  .mll-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "graf graf" "ind rank";
+  }
+  .mll-b-graf { height: 380px; }
+  .mll-prod { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
+  .mll-prod-foto { width: 50px; height: 50px; }
+}
+@container mll-zona (width < 640px) {
+  .card.mll-fact { margin-top: 26px; }
+  .mll-fact-label { font-size: 12px; }
+  .mll-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "ind" "graf" "rank"; }
+  .mll-b-ind { height: auto; }
+  .mll-b-ind .mll-inds { flex: 0 0 auto; grid-template-rows: repeat(3, auto); gap: 14px 6px; padding: 16px 8px; }
+  .mll-b-graf { height: 320px; }
+  .mll-b-rank { height: 550px; }
+  .mll-ind-ico { width: 38px; height: 38px; }
+  .mll-ind-label { min-height: 0; }
+  .mll-conectar { padding: 24px 18px; }
+}
