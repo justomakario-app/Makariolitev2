@@ -13,6 +13,8 @@ function Sidebar({ current, onNav, onLogout, unread }) {
   const all = [
     { sec:'principal', label:'Principal' },
     { id:'dashboard',     label:'Dashboard',          icon:'home' },
+    /* En vivo: va arriba, en rojo y con un punto que titila (pedido del dueño). */
+    { id:'ml-live',        label:'Mercado Libre Live', icon:'pulso', live: true },
     { id:'stock',         label:'Stock',              icon:'package' },
 
     { sec:'produccion', label:'Producción' },
@@ -26,7 +28,6 @@ function Sidebar({ current, onNav, onLogout, unread }) {
     { id:'rrhh',           label:'Recursos Humanos',   icon:'users' },
     { id:'marketing',      label:'Marketing',          icon:'megaphone' },
     { id:'metricas-seller', label:'Métricas Seller',   icon:'chart' },
-    { id:'ml-live',        label:'Mercado Libre Live', icon:'pulso' },
 
     { sec:'otros', label:'Otros' },
     { id:'historico',     label:'Histórico',          icon:'history' },
@@ -63,12 +64,13 @@ function Sidebar({ current, onNav, onLogout, unread }) {
         ) : (
           <button
             key={it.id}
-            className={`nav-item ${current === it.id ? 'active' : ''}`}
+            className={`nav-item ${it.live ? 'nav-item-live' : ''} ${current === it.id ? 'active' : ''}`}
             onClick={() => onNav(it.id)}
           >
             <span className="nav-icon" style={it.tint?{color:it.tint}:undefined}><Icon n={it.icon} s={15}/></span>
             <span className="nav-label">{it.label}</span>
             {it.badge ? <span className="nav-badge">{it.badge}</span> : null}
+            {it.live ? <span className="nav-live-dot" aria-label="En vivo" title="En vivo"/> : null}
           </button>
         ))}
       </nav>
